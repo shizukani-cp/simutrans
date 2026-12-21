@@ -107,7 +107,10 @@ public:
 		schedule_t::gimme_stop_name(stop.buf(), welt, player, is_water, entry, -1);
 		stop.update();
 		if(  haltestelle_t::get_halt( entry.pos, player, is_water ).is_bound()  ) {
-			if(  !entry.get_absolute_departures()  ) {
+			if( entry.is_full_load_on_route() ) {
+				stop_extra.buf().append( translator::translate("Full on route") );
+			}
+			else if(  !entry.get_absolute_departures()  ) {
 				if (entry.minimum_loading > 0) {
 					if( entry.waiting_time > 0 ) {
 						// relative waiting time
@@ -433,6 +436,7 @@ gui_schedule_t::gui_schedule_t() :
 		add_component(&cb_wait,2);
 		cb_wait.add_listener( this );
 		cb_wait.new_component<gui_scrolled_list_t::const_text_scrollitem_t>( translator::translate( "Full load" ), SYSCOL_TEXT );
+		cb_wait.new_component<gui_scrolled_list_t::const_text_scrollitem_t>( translator::translate( "Full on route" ), SYSCOL_TEXT );
 		cb_wait.new_component<gui_scrolled_list_t::const_text_scrollitem_t>( translator::translate( "Monthly departures" ), SYSCOL_TEXT );
 		cb_wait.set_rigid(true);
 		new_component<gui_fill_t>();
@@ -611,7 +615,7 @@ void gui_schedule_t::update_selection()
 
 			cb_wait.set_visible(true);
 			if( schedule->entries[current_stop].get_absolute_departures() ) {
-				cb_wait.set_selection( 1 );
+				cb_wait.set_selection( 2 );
 				lb_load_str.set_visible(true);
 				lb_load_str.set_text("Departures per month");
 				numimp_load.set_visible( true );
@@ -622,6 +626,9 @@ void gui_schedule_t::update_selection()
 				lb_departure_str.set_text( "Departs at" );
 				departure.set_visible( true );
 				departure.set_ticks( schedule->entries[current_stop].waiting_time, true);
+			}
+			else if( schedule->entries[current_stop].is_full_load_on_route() ) {
+				cb_wait.set_selection( 1 );
 			}
 			else {
 				cb_wait.set_selection( 0 );
@@ -670,21 +677,27 @@ bool gui_schedule_t::action_triggered( gui_action_creator_t *comp, value_t p)
 		update_selection();
 	}
 	else if( comp == &cb_wait) {
-		if(  p.i==1  &&  schedule->entries[schedule->get_current_stop()].get_absolute_departures()==0  ) {
-			// absolute departure mode
-			schedule->entries[schedule->get_current_stop()].minimum_loading = 101;
+		if(  p.i==0  ) {
+			schedule->entries[schedule->get_current_stop()].minimum_loading = 100;
 		}
-		if(  p.i==0  &&  schedule->entries[schedule->get_current_stop()].get_absolute_departures()  ) {
-			schedule->entries[schedule->get_current_stop()].minimum_loading = 0;
+		if(  p.i==1  ) {
+			schedule->entries[schedule->get_current_stop()].minimum_loading = schedule_entry_t::FULL_LOAD_ON_ROUTE;
+		}
+		if(  p.i==2  ) {
+			// absolute departure mode
+			if( schedule->entries[schedule->get_current_stop()].get_absolute_departures()==0 ) {
+				schedule->entries[schedule->get_current_stop()].minimum_loading = 101;
+			}
 		}
 		update_selection();
 	}
 	else if( comp == &numimp_load ) {
 		if (!schedule->empty()) {
-			if( schedule->entries[schedule->get_current_stop()].minimum_loading <=100 ) {
+			const uint8 departure_mode = schedule->entries[schedule->get_current_stop()].minimum_loading;
+			if( departure_mode <=100 ) {
 				schedule->entries[schedule->get_current_stop()].minimum_loading = min( (uint8)p.i, 100 );
 			}
-			else {
+			else if( departure_mode != schedule_entry_t::FULL_LOAD_ON_ROUTE ) {
 				schedule->entries[schedule->get_current_stop()].minimum_loading = max( 101, min(255,(uint8)p.i+100) );
 				// clip waiting time to 1/nth of the month
 				if( schedule->entries[schedule->get_current_stop()].waiting_time>65535/(schedule->entries[schedule->get_current_stop()].minimum_loading-100) ) {

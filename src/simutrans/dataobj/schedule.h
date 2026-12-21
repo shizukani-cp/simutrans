@@ -111,7 +111,7 @@ public:
 	/// advance current_stop by one
 	void advance() {
 		if( !entries.empty() ) {
-			if( entries[ current_stop ].minimum_loading > 100 ) {
+			if( entries[ current_stop ].get_absolute_departures() ) {
 				// skip the whole departure group
 				for( uint8 next_stop = (current_stop + 1) % entries.get_count(); next_stop != current_stop; next_stop = (next_stop + 1) % entries.get_count() ) {
 					if( entries[ next_stop ].pos != entries[ current_stop ].pos ) {

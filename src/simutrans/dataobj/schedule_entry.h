@@ -17,6 +17,8 @@
 struct schedule_entry_t
 {
 public:
+	enum { FULL_LOAD_ON_ROUTE = 255 };
+
 	schedule_entry_t() {}
 
 	schedule_entry_t(koord3d const& pos, uint8 const minimum_loading, uint16 const waiting_time) :
@@ -33,7 +35,8 @@ public:
 	/**
 	 * Wait for % load at this stops
 	 * (ignored on waypoints)
-	 * If this value is greater than 100, waiting_time_shift contains the first departure time, for 100-minimum loading times per month
+	 * If this value is greater than 100 and is not FULL_LOAD_ON_ROUTE,
+	 * waiting_time_shift contains the first departure time, for 100-minimum loading times per month
 	 */
 	uint8 minimum_loading;
 
@@ -49,8 +52,9 @@ public:
 		                                                    : (uint32)waiting_time >> (16 - world()->ticks_per_world_month_shift);
 	}
 
-	// true if this is an absolute dparture time and not maximum waiting time
-	uint8 get_absolute_departures() const { return minimum_loading > 100 ? minimum_loading - 100 : 0; }
+	// true if this is an absolute departure time and not maximum waiting time
+	uint8 get_absolute_departures() const { return minimum_loading > 100 && minimum_loading != FULL_LOAD_ON_ROUTE ? minimum_loading - 100 : 0; }
+	bool is_full_load_on_route() const { return minimum_loading == FULL_LOAD_ON_ROUTE; }
 };
 
 inline bool operator ==(const schedule_entry_t &a, const schedule_entry_t &b)

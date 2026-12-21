@@ -3000,7 +3000,7 @@ void convoi_t::hat_gehalten(halthandle_t halt)
 	if (!no_load) {
 		const uint8 count = schedule->get_count();
 		bool first_entry = true;
-		for (uint8 i = 1; i < count; i++) {
+		for (uint16 i = 1; i <= count; i++) {
 			const uint8 wrap_i = (i + schedule->get_current_stop()) % count;
 
 			const halthandle_t plan_halt = haltestelle_t::get_halt(schedule->entries[wrap_i].pos, owner, fahr[0]->get_waytype());
@@ -3117,7 +3117,12 @@ void convoi_t::hat_gehalten(halthandle_t halt)
 		wait_lock = min(time, 0xFFFF);
 
 		// check if departure time is reached
-		if (schedule->get_current_entry().get_absolute_departures()) {
+		if (schedule->get_current_entry().is_full_load_on_route()) {
+			if (!is_full_load_on_route()) {
+				return;
+			}
+		}
+		else if (schedule->get_current_entry().get_absolute_departures()) {
 
 			sint32 ticks_until_departure = get_departure_ticks() - welt->get_ticks();
 			if (ticks_until_departure <= 0) {
@@ -3176,6 +3181,62 @@ void convoi_t::hat_gehalten(halthandle_t halt)
 	loading_limit = 0;
 
 	INT_CHECK("convoi_t::hat_gehalten");
+}
+
+
+bool convoi_t::is_full_load_on_route() const
+{
+	if (!schedule || schedule->empty()) {
+		return false;
+	}
+
+	const uint8 count = schedule->get_count();
+	const uint8 current_stop = schedule->get_current_stop();
+	halthandle_t start_halt = haltestelle_t::get_halt(schedule->entries[current_stop].pos, owner, fahr[0]->get_waytype());
+	if (!start_halt.is_bound()) {
+		return false;
+	}
+
+	for (uint8 i = 1; i < count; i++) {
+		const uint8 end_index = (current_stop + i) % count;
+		const halthandle_t end_halt = haltestelle_t::get_halt(schedule->entries[end_index].pos, owner, fahr[0]->get_waytype());
+		if (!end_halt.is_bound()) {
+			if (grund_t* gr = welt->lookup(schedule->entries[end_index].pos)) {
+				if (gr->get_depot()) {
+					break;
+				}
+			}
+			continue;
+		}
+		if (end_halt == start_halt) {
+			break;
+		}
+
+		uint32 segment_load = 0;
+		uint32 segment_capacity = 0;
+
+		for (unsigned j = 0; j < vehicle_count; j++) {
+			const vehicle_t* vehicle = fahr[j];
+			const uint16 cargo_capacity = vehicle->get_cargo_max();
+			if (cargo_capacity == 0) {
+				continue;
+			}
+
+			segment_capacity += cargo_capacity;
+			for (const ware_t& cargo : vehicle->get_cargo()) {
+				if (cargo.get_target_halt() != start_halt && cargo.get_via_halt() != start_halt) {
+					segment_load += cargo.amount;
+				}
+			}
+		}
+
+		if (segment_capacity > 0 && segment_load >= segment_capacity) {
+			return true;
+		}
+		start_halt = end_halt;
+	}
+
+	return false;
 }
 
 

@@ -171,6 +171,8 @@ private:
 	/// needed as int, since used by the gui
 	sint32 loading_limit;
 
+	bool is_full_load_on_route() const;
+
 	// things for the world record
 	koord3d record_pos;
 

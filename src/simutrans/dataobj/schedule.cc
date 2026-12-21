@@ -322,20 +322,20 @@ void schedule_t::rdwr(loadsave_t *file)
 				else if(file->is_loading()) {
 					uint8 wl=0;
 					file->rdwr_byte(wl);
-					if( entries[i].minimum_loading <= 100 ) {
+					if( entries[i].minimum_loading <= 100 || entries[i].is_full_load_on_route() ) {
 						if( wl > 0 ) {
 							// old value: maximum waiting time in 1/2^(16-n) parts of a month
 							entries[ i ].waiting_time = 65535u / (1 << (16u - wl));
 						}
 					}
-					else if( entries[i].minimum_loading > 100 ) {
+					else if( entries[i].get_absolute_departures() ) {
 						// hack to store absolute departure times in old games
 						entries[ i ].waiting_time = wl << 8;
 					}
 				}
 				else {
 					uint8 wl = entries[ i ].waiting_time >> 8;	// loosing precision, but what can we do ...
-					if( entries[ i ].minimum_loading <= 100  &&  entries[ i ].waiting_time > 0  ) {
+					if( (entries[ i ].minimum_loading <= 100 || entries[ i ].is_full_load_on_route())  &&  entries[ i ].waiting_time > 0  ) {
 						wl = log2( (uint32)entries[ i ].waiting_time )+1;
 					}
 					file->rdwr_byte(wl);

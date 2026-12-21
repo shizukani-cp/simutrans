@@ -864,6 +864,9 @@ obj=program_text
 name=Full load
 -
 obj=program_text
+name=Full on route
+-
+obj=program_text
 name=Fussgaenger
 -
 obj=program_text

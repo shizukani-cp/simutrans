@@ -68,6 +68,33 @@ function sroute_schedule(wt, positions)
 }
 
 
+function test_schedule_route_full_on_route_waypoint()
+{
+	local pl = player_x(0)
+	sroute_make_road(pl, coord3d(2, 2, 0), coord3d(2, 10, 0))
+
+	local entries = [
+		schedule_entry_x(coord3d(2, 2, 0), 255, 0),
+		schedule_entry_x(coord3d(2, 6, 0), 0, 0),
+		schedule_entry_x(coord3d(2, 10, 0), 0, 0)
+	]
+	local sched = schedule_x(wt_road, entries)
+
+	sroute_open(0, sched, 0)
+	sroute_mark(0, true)
+	sroute_step()
+
+	ASSERT_TRUE(sroute_len() > 0)
+	ASSERT_EQUAL(sroute_gaps(), 0)
+	ASSERT_TRUE(sroute_has(coord3d(2, 6, 0)))
+	ASSERT_ROUTE_ON_WAY(wt_road)
+
+	sroute_close(0)
+	sroute_remove_way(pl, coord3d(2, 2, 0), coord3d(2, 10, 0))
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 // Takes every way of @p wt off one row of the map, at any height, and checks that it is
 // really gone. A bridge needs a wider sweep than its own span: bridge_builder_t::build()
 // extends the way one tile past a head that would otherwise be a dead end (see the
