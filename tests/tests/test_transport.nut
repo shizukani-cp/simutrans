@@ -270,6 +270,102 @@ function test_transport_full_on_route_does_not_depart_when_not_full()
 }
 
 
+function test_transport_full_on_route_loads_current_stop_before_departing()
+{
+	local pl = player_x(0)
+
+	ASSERT_EQUAL(command_x(tool_build_way).work(pl, coord3d(4, 2, 0), coord3d(4, 8, 0), "cobblestone_road"), null)
+	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(4, 2, 0), "BusStop"), null)
+	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(4, 7, 0), "BusStop"), null)
+	ASSERT_EQUAL(command_x.build_depot(pl, coord3d(4, 8, 0), building_desc_x("CarDepot")), null)
+
+	local depot = depot_x(4, 8, 0)
+	local from_halt = halt_x.get_halt(coord3d(4, 7, 0), pl)
+	local vehicle = vehicle_desc_x("Buessig")
+	local capacity = vehicle.get_capacity()
+	depot.append_vehicle(pl, convoy_x(0), vehicle)
+	local cnv = depot.get_convoy_list()[0]
+	cnv.change_schedule(pl, schedule_x(wt_road, [
+		schedule_entry_x(coord3d(4, 7, 0), 255, 0),
+		schedule_entry_x(coord3d(4, 2, 0), 0, 0)
+	]))
+	depot.start_all_convoys(pl)
+
+	while(!halt_x.is_rerouting_finished()) {
+		sleep()
+	}
+	ASSERT_EQUAL(world.generate_goods(coord(3, 7), coord(3, 2), good_desc_x.passenger, capacity * 2), 1)
+
+	local steps = 0
+	while (from_halt.departed[0] < capacity  &&  steps < 500) {
+		sleep()
+		steps++
+	}
+	ASSERT_EQUAL(from_halt.departed[0], capacity)
+	ASSERT_EQUAL(from_halt.waiting[0], capacity)
+
+	cnv.destroy(pl)
+	sleep()
+	sleep()
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(4, 2, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(4, 7, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(4, 8, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(4, 2, 0), coord3d(4, 8, 0), "" + wt_road), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
+function test_transport_full_on_route_counts_return_segment()
+{
+	local pl = player_x(0)
+
+	ASSERT_EQUAL(command_x(tool_build_way).work(pl, coord3d(4, 2, 0), coord3d(4, 8, 0), "cobblestone_road"), null)
+	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(4, 2, 0), "BusStop"), null)
+	ASSERT_EQUAL(command_x(tool_build_station).work(pl, coord3d(4, 7, 0), "BusStop"), null)
+	ASSERT_EQUAL(command_x.build_depot(pl, coord3d(4, 8, 0), building_desc_x("CarDepot")), null)
+
+	local depot = depot_x(4, 8, 0)
+	local bottom_halt = halt_x.get_halt(coord3d(4, 2, 0), pl)
+	local vehicle = vehicle_desc_x("Buessig")
+	local capacity = vehicle.get_capacity()
+	depot.append_vehicle(pl, convoy_x(0), vehicle)
+	local cnv = depot.get_convoy_list()[0]
+	cnv.change_schedule(pl, schedule_x(wt_road, [
+		schedule_entry_x(coord3d(4, 7, 0), 255, 0),
+		schedule_entry_x(coord3d(4, 2, 0), 0, 0)
+	]))
+	depot.start_all_convoys(pl)
+
+	while(!halt_x.is_rerouting_finished()) {
+		sleep()
+	}
+	ASSERT_EQUAL(world.generate_goods(coord(3, 2), coord(3, 7), good_desc_x.passenger, capacity), 1)
+
+	local steps = 0
+	while (bottom_halt.convoys[0] == 0  &&  steps < 500) {
+		sleep()
+		steps++
+	}
+	ASSERT_EQUAL(bottom_halt.convoys[0], 1)
+
+	steps = 0
+	while (bottom_halt.departed[0] < capacity  &&  steps < 500) {
+		sleep()
+		steps++
+	}
+	ASSERT_EQUAL(bottom_halt.departed[0], capacity)
+
+	cnv.destroy(pl)
+	sleep()
+	sleep()
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(4, 2, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(4, 7, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remover).work(pl, coord3d(4, 8, 0)), null)
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(4, 2, 0), coord3d(4, 8, 0), "" + wt_road), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_transport_mail_valid_route()
 {
 	local pl = player_x(0)

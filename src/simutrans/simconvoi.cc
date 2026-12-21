@@ -3119,7 +3119,7 @@ void convoi_t::hat_gehalten(halthandle_t halt)
 
 		// check if departure time is reached
 		if (schedule->get_current_entry().is_full_load_on_route()) {
-			if (!is_full_load_on_route()) {
+			if (wants_more || !is_full_load_on_route()) {
 				return;
 			}
 		}
@@ -3212,17 +3212,18 @@ bool convoi_t::is_full_load_on_route() const
 			continue;
 		}
 		if (end_halt == start_halt) {
+			route_halts.append(end_halt);
 			break;
 		}
 		route_halts.append(end_halt);
 	}
 
-	const uint8 halt_count = route_halts.get_count();
+	const uint16 halt_count = route_halts.get_count();
 	if (halt_count < 2) {
 		return false;
 	}
 
-	for (uint8 segment = 0; segment + 1 < halt_count; segment++) {
+	for (uint16 segment = 0; segment + 1 < halt_count; segment++) {
 		for (uint8 const catg_index : goods_catg_index) {
 			uint32 segment_load = 0;
 			uint32 segment_capacity = 0;
@@ -3238,7 +3239,7 @@ bool convoi_t::is_full_load_on_route() const
 					if (cargo.get_desc()->get_catg_index() != catg_index) {
 						continue;
 					}
-					for (uint8 next_halt = segment + 1; next_halt < halt_count; next_halt++) {
+					for (uint16 next_halt = segment + 1; next_halt < halt_count; next_halt++) {
 						if (cargo.get_next_halt() == route_halts[next_halt]) {
 							if (segment < next_halt) {
 								segment_load += cargo.amount;
@@ -3249,13 +3250,13 @@ bool convoi_t::is_full_load_on_route() const
 				}
 			}
 
-			for (uint8 good_index = 0; good_index < goods_manager_t::get_count(); good_index++) {
+			for (uint16 good_index = 0; good_index < goods_manager_t::get_count(); good_index++) {
 				const goods_desc_t* good_desc = goods_manager_t::get_info(good_index);
 				if (good_desc->get_catg_index() != catg_index) {
 					continue;
 				}
-				for (uint8 origin = 0; origin <= segment; origin++) {
-					for (uint8 destination = segment + 1; destination < halt_count; destination++) {
+				for (uint16 origin = 0; origin <= segment; origin++) {
+					for (uint16 destination = segment + 1; destination < halt_count; destination++) {
 						segment_load += route_halts[origin]->get_ware_fuer_zwischenziel(good_desc, route_halts[destination]);
 					}
 				}

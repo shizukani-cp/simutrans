@@ -213,6 +213,8 @@ all_tests <- [
 	test_transport_pax_valid_route,
 	test_transport_full_on_route_counts_waiting_passengers_at_future_stops,
 	test_transport_full_on_route_does_not_depart_when_not_full,
+	test_transport_full_on_route_loads_current_stop_before_departing,
+	test_transport_full_on_route_counts_return_segment,
 	test_transport_mail_valid_route,
 	test_transport_freight_valid_route,
 	test_trees_plant_single_invalid_pos,
