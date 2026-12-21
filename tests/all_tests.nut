@@ -211,7 +211,7 @@ all_tests <- [
 	test_transport_generate_pax_walked,
 	test_transport_generate_pax_no_route,
 	test_transport_pax_valid_route,
-	test_transport_full_on_route_waits_until_full,
+	test_transport_full_on_route_counts_waiting_passengers_at_future_stops,
 	test_transport_full_on_route_does_not_depart_when_not_full,
 	test_transport_mail_valid_route,
 	test_transport_freight_valid_route,

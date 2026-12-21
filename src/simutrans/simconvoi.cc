@@ -34,6 +34,7 @@
 #include "descriptor/citycar_desc.h"
 #include "descriptor/roadsign_desc.h"
 #include "descriptor/vehicle_desc.h"
+#include "builder/goods_manager.h"
 
 #include "dataobj/schedule.h"
 #include "dataobj/route.h"
@@ -3192,12 +3193,14 @@ bool convoi_t::is_full_load_on_route() const
 
 	const uint8 count = schedule->get_count();
 	const uint8 current_stop = schedule->get_current_stop();
-	halthandle_t start_halt = haltestelle_t::get_halt(schedule->entries[current_stop].pos, owner, fahr[0]->get_waytype());
+	const halthandle_t start_halt = haltestelle_t::get_halt(schedule->entries[current_stop].pos, owner, fahr[0]->get_waytype());
 	if (!start_halt.is_bound()) {
 		return false;
 	}
 
-	for (uint8 i = 1; i < count; i++) {
+	vector_tpl<halthandle_t> route_halts(count + 1);
+	route_halts.append(start_halt);
+	for (uint16 i = 1; i <= count; i++) {
 		const uint8 end_index = (current_stop + i) % count;
 		const halthandle_t end_halt = haltestelle_t::get_halt(schedule->entries[end_index].pos, owner, fahr[0]->get_waytype());
 		if (!end_halt.is_bound()) {
@@ -3211,29 +3214,57 @@ bool convoi_t::is_full_load_on_route() const
 		if (end_halt == start_halt) {
 			break;
 		}
+		route_halts.append(end_halt);
+	}
 
-		uint32 segment_load = 0;
-		uint32 segment_capacity = 0;
+	const uint8 halt_count = route_halts.get_count();
+	if (halt_count < 2) {
+		return false;
+	}
 
-		for (unsigned j = 0; j < vehicle_count; j++) {
-			const vehicle_t* vehicle = fahr[j];
-			const uint16 cargo_capacity = vehicle->get_cargo_max();
-			if (cargo_capacity == 0) {
-				continue;
-			}
+	for (uint8 segment = 0; segment + 1 < halt_count; segment++) {
+		for (uint8 const catg_index : goods_catg_index) {
+			uint32 segment_load = 0;
+			uint32 segment_capacity = 0;
 
-			segment_capacity += cargo_capacity;
-			for (const ware_t& cargo : vehicle->get_cargo()) {
-				if (cargo.get_target_halt() != start_halt && cargo.get_via_halt() != start_halt) {
-					segment_load += cargo.amount;
+			for (unsigned j = 0; j < vehicle_count; j++) {
+				const vehicle_t* vehicle = fahr[j];
+				if (vehicle->get_cargo_max() == 0 || vehicle->get_cargo_type()->get_catg_index() != catg_index) {
+					continue;
+				}
+				segment_capacity += vehicle->get_cargo_max();
+
+				for (const ware_t& cargo : vehicle->get_cargo()) {
+					if (cargo.get_desc()->get_catg_index() != catg_index) {
+						continue;
+					}
+					for (uint8 next_halt = segment + 1; next_halt < halt_count; next_halt++) {
+						if (cargo.get_next_halt() == route_halts[next_halt]) {
+							if (segment < next_halt) {
+								segment_load += cargo.amount;
+							}
+							break;
+						}
+					}
 				}
 			}
-		}
 
-		if (segment_capacity > 0 && segment_load >= segment_capacity) {
-			return true;
+			for (uint8 good_index = 0; good_index < goods_manager_t::get_count(); good_index++) {
+				const goods_desc_t* good_desc = goods_manager_t::get_info(good_index);
+				if (good_desc->get_catg_index() != catg_index) {
+					continue;
+				}
+				for (uint8 origin = 0; origin <= segment; origin++) {
+					for (uint8 destination = segment + 1; destination < halt_count; destination++) {
+						segment_load += route_halts[origin]->get_ware_fuer_zwischenziel(good_desc, route_halts[destination]);
+					}
+				}
+			}
+
+			if (segment_capacity > 0 && segment_load >= segment_capacity) {
+				return true;
+			}
 		}
-		start_halt = end_halt;
 	}
 
 	return false;
